@@ -1,0 +1,17 @@
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+  redis:
+    ports: ["127.0.0.1:56379:6379"]
+  api:
+    build:
+      secrets: [trust]
+  dashboard:
+    build:
+      secrets: [trust]
+  worker:
+    build:
+      secrets: [trust]
+secrets:
+  trust:
+    file: /etc/ssl/certs/ca-certificates.crt

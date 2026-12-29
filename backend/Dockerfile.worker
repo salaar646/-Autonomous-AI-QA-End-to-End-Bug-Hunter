@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
+WORKDIR /srv
+COPY requirements.txt requirements.lock .
+RUN --mount=type=secret,id=trust if [ -f /run/secrets/trust ]; then export PIP_CERT=/run/secrets/trust; fi; pip install --no-cache-dir -r requirements.txt -c requirements.lock
+COPY --chown=pwuser:pwuser app app
+USER pwuser
+CMD ["celery","-A","app.worker:queue","worker","-c","2"]

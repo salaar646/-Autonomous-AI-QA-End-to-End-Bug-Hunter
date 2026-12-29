@@ -1,0 +1,48 @@
+x-python: &python
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://sentinel:${POSTGRES_PASSWORD:?}@db/sentinel
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    redis: {condition: service_healthy}
+    db: {condition: service_healthy}
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sentinel"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+  api:
+    <<: *python
+    build: backend
+    ports: ["127.0.0.1:8100:8100"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 5s
+  worker:
+    <<: *python
+    build:
+      context: backend
+      dockerfile: Dockerfile.worker
+    init: true
+    shm_size: 1gb
+    command: celery -A app.worker:queue worker -l INFO -c 2
+  dashboard:
+    build: frontend
+    environment:
+      API_ORIGIN: http://api:8100
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  data:
